@@ -151,6 +151,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.layout.offset
 import com.jackson4rocks.evexia.R
 import com.jackson4rocks.evexia.ui.AppScreen
@@ -168,10 +169,10 @@ import java.io.File
 import kotlin.math.roundToInt
 
 object Radii {
-    val hero = RoundedCornerShape(32.dp, 32.dp, 32.dp, 12.dp)
-    val card = RoundedCornerShape(26.dp)
-    val cardSmall = RoundedCornerShape(20.dp)
-    val field = RoundedCornerShape(17.dp)
+    val hero = RoundedCornerShape(30.dp)
+    val card = RoundedCornerShape(24.dp)
+    val cardSmall = RoundedCornerShape(18.dp)
+    val field = RoundedCornerShape(16.dp)
     val pill = CircleShape
     val sheet = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 }
@@ -225,31 +226,35 @@ fun Icon(
 }
 
 @Composable
-fun AmbientBackground(modifier: Modifier = Modifier) {    val colors = DF.colors
-    Canvas(modifier.fillMaxSize()) {
-        drawRect(colors.background)
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(colors.auraA, Color.Transparent),
-                center = Offset(size.width * 0.92f, size.height * 0.04f),
-                radius = size.width * 0.82f,
-            ),
-        )
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(colors.auraB, Color.Transparent),
-                center = Offset(size.width * 0.05f, size.height * 0.45f),
-                radius = size.width * 0.72f,
-            ),
-        )
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(colors.auraC, Color.Transparent),
-                center = Offset(size.width * 0.72f, size.height * 0.96f),
-                radius = size.width * 0.75f,
-            ),
-        )
-    }
+fun AmbientBackground(modifier: Modifier = Modifier) {
+    val colors = DF.colors
+    Box(
+        modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val auraA = Brush.radialGradient(
+                    colors = listOf(colors.auraA, Color.Transparent),
+                    center = Offset(size.width * 0.92f, size.height * 0.04f),
+                    radius = size.width * 0.82f,
+                )
+                val auraB = Brush.radialGradient(
+                    colors = listOf(colors.auraB, Color.Transparent),
+                    center = Offset(size.width * 0.05f, size.height * 0.45f),
+                    radius = size.width * 0.72f,
+                )
+                val auraC = Brush.radialGradient(
+                    colors = listOf(colors.auraC, Color.Transparent),
+                    center = Offset(size.width * 0.72f, size.height * 0.96f),
+                    radius = size.width * 0.75f,
+                )
+                onDrawBehind {
+                    drawRect(colors.background)
+                    drawRect(auraA)
+                    drawRect(auraB)
+                    drawRect(auraC)
+                }
+            },
+    )
 }
 
 @Composable
@@ -275,7 +280,7 @@ fun GlassSurface(
     val clickModifier = if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier
     val shadow = if (elevated) {
         Modifier.shadow(
-            elevation = 18.dp,
+            elevation = 3.dp,
             shape = shape,
             clip = false,
             ambientColor = colors.shadow,
@@ -287,14 +292,7 @@ fun GlassSurface(
             .then(shadow)
             .then(clickModifier)
             .clip(shape)
-            .background(
-                brush = Brush.linearGradient(
-                    listOf(
-                        fill.copy(alpha = (fill.alpha * 1.12f).coerceAtMost(1f)),
-                        fill.copy(alpha = (fill.alpha * 0.72f).coerceAtLeast(0.04f)),
-                    ),
-                ),
-            )
+            .background(fill)
             .then(
                 if (bordered) {
                     Modifier.border(
@@ -310,20 +308,6 @@ fun GlassSurface(
                     )
                 } else Modifier,
             )
-            .drawWithContent {
-                drawContent()
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            Color.White.copy(alpha = if (colors.dark) 0.22f else 0.85f),
-                            Color.Transparent,
-                        ),
-                    ),
-                    start = Offset(size.width * 0.06f, 0.7.dp.toPx()),
-                    end = Offset(size.width * 0.64f, 0.7.dp.toPx()),
-                    strokeWidth = 1.dp.toPx(),
-                )
-            }
             .padding(contentPadding),
         content = content,
     )
@@ -331,11 +315,12 @@ fun GlassSurface(
 
 @Composable
 fun BrandMark(size: Dp = 40.dp, modifier: Modifier = Modifier) {
+    val colors = DF.colors
     Canvas(modifier.size(size)) {
         val unit = this.size.width / 108f
         val bg = Color(0xFF171916)
         val paper = Color(0xFFF4EFE3)
-        val citron = Color(0xFFD8FF63)
+        val citron = colors.accent
         drawRoundRect(color = bg, cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f * unit))
         val back = Path().apply {
             moveTo(44.3f * unit, 27.4f * unit)
@@ -1395,23 +1380,6 @@ fun LeonAvatar(
     Image(
         painter = painterResource(R.drawable.leon_avatar),
         contentDescription = "Leon Sony",
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .border(1.dp, colors.border, CircleShape),
-        contentScale = ContentScale.Crop,
-    )
-}
-
-@Composable
-fun JeevanAvatar(
-    modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-) {
-    val colors = DF.colors
-    Image(
-        painter = painterResource(R.drawable.jeevan_avatar),
-        contentDescription = "Ambhavaram Jeevan Kumar Reddy",
         modifier = modifier
             .size(size)
             .clip(CircleShape)

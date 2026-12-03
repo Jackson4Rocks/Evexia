@@ -52,6 +52,7 @@ import com.jackson4rocks.evexia.util.FileStore
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 
 fun subjectColor(subject: SubjectEntity?): Color =
     subject?.color?.let { Color(it) } ?: SubjectPalette.first()
@@ -71,6 +72,12 @@ fun TaskRow(
     val type = DF.type
     val overdue = DateUtils.isOverdue(task.dueDate, task.dueMinutes, task.completed)
     val dueColor = if (overdue) colors.danger else colors.textTertiary
+    val targetMillis = if (task.dueDate == null || task.completed) {
+        null
+    } else {
+        DateUtils.dueLocalDateTime(task.dueDate!!, task.dueMinutes)
+            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
     Row(
         modifier
             .fillMaxWidth()
@@ -126,6 +133,20 @@ fun TaskRow(
                             ),
                             style = type.caption.copy(color = dueColor, fontSize = 10.5.sp),
                         )
+                        if (targetMillis != null) {
+                            val left = rememberLiveCountdown(targetMillis).millisLeft
+                            val countdownColor = when {
+                                left < 60 * 60 * 1000L -> colors.danger
+                                left < 48 * 60 * 60 * 1000L -> colors.accentInk
+                                else -> colors.textTertiary
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            LiveCountdownText(
+                                targetMillis = targetMillis,
+                                color = countdownColor,
+                                style = type.caption.copy(fontSize = 10.5.sp),
+                            )
+                        }
                     }
                 }
                 if (subject != null) {
@@ -350,6 +371,7 @@ fun NoteRow(
 ) {
     val colors = DF.colors
     val type = DF.type
+    val preview = note.content.substringBefore('\n').take(140).ifBlank { "Empty note" }
     Row(
         modifier
             .fillMaxWidth()
@@ -383,7 +405,7 @@ fun NoteRow(
                 overflow = TextOverflow.Ellipsis,
             )
             BasicText(
-                text = note.content.replace('\n', ' ').ifBlank { "Empty note" },
+                text = preview,
                 style = type.caption.copy(color = colors.textSecondary),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
