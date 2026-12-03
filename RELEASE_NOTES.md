@@ -1,8 +1,8 @@
-# ✨ Evexia V1.0 — Release Notes
+# ✨ Evexia V2.0 — Release Notes
 
 > 📚 A calmer way to plan, study, and keep life together.
 
-Evexia V1.0 is the first release of Evexia, bringing your schedule, tasks, study materials, documents, and optional AI study help into one place.
+Evexia V2.0 brings your schedule, tasks, study materials, documents, and optional AI study help into one place, with improved onboarding and portable backups.
 
 ## 🌟 What's included
 
@@ -15,6 +15,9 @@ Evexia V1.0 is the first release of Evexia, bringing your schedule, tasks, study
 - 🤖 **Evexia AI** — ask questions and get summaries of notes or documents through Puter.
 - 🎨 **Personalisation** — choose a theme and accent colour, adjust motion, and enable optional home-screen widgets.
 - 🪪 **Student ID** — keep student ID information within the app.
+- 💾 **Portable backups** — export and restore your records, settings, files, student card, and local AI chat history.
+- 📝 **Long-form notes** — write notes without the previous text-length cap.
+- 🫧 **Liquid-glass navigation** — refreshed navigation bar with motion and blur accessibility settings.
 - 📱 **Android support** — designed for Android 8.0 and newer.
 
 ## 🔐 Privacy and permissions
@@ -41,7 +44,6 @@ Check [GitHub Releases](https://github.com/Jackson4Rocks/Evexia/releases) for an
 ## 🙌 Credits
 
 - **Leon Sony** — development and design · [Jackson4Rocks](https://github.com/Jackson4Rocks)
-- **Ambhavaram Jeevan Kumar Reddy** — ideas and design · [JeevanDoom](https://github.com/JeevanDoom)
 - **Puter** — powering Evexia AI through [Puter.js](https://puter.com/)
 - **Instrument Sans** and **Instrument Serif** — typefaces included under the SIL Open Font License
 

@@ -15,6 +15,7 @@ Evexia brings your classes, tasks, notes, flashcards, files, and study tools int
 - ✅ **Stay on top of tasks** — set due dates, priorities, repeat rules, and optional reminders.
 - 📝 **Make notes and flashcards** — keep study material together by subject.
 - 📂 **Keep files organised** — import documents, save links, and find recent or bookmarked items in your Library.
+- 💾 **Back up your Evexia data** — export or restore your subjects, timetable, tasks, notes, files, settings, student card, and AI chats in one `.evexia` file.
 - 🔎 **Scan and work with PDFs** — scan pages, create or combine PDFs, convert pages to images, and print.
 - 🤖 **Ask Evexia AI** — get help with questions or summaries of your notes and documents.
 - 🎨 **Make it yours** — choose a theme and accent colour, adjust motion, or add the optional home-screen widgets.
@@ -32,6 +33,12 @@ Evexia AI is optional and needs an internet connection and a Puter account. You 
 - AI is an online service: your prompts, conversation context, and text extracted from documents you submit are sent to Puter and the selected AI provider. Chat history is kept locally. Avoid sending anything you want to keep private.
 - Evexia asks for notification permission only for task reminders. Widgets are optional.
 - Android device backup settings may include the app's local data.
+- You can also create a portable `.evexia` backup from Settings. Keep backup files private; importing one replaces current app data.
+
+## 📄 License
+
+Evexia is distributed under the GNU General Public License v3.0. See `LICENSE`.
+Third-party notices and component-level licenses are included with the source.
 
 ## 🖨️ Printing and widgets
 
@@ -46,7 +53,6 @@ This repository does not bundle install files. If a downloadable build is publis
 ## 💛 Made by
 
 - **Leon Sony** — developer and designer · [Jackson4Rocks](https://github.com/Jackson4Rocks)
-- **Ambhavaram Jeevan Kumar Reddy** — ideas and design · [JeevanDoom](https://github.com/JeevanDoom)
 
 ## 🤝 Thanks
 

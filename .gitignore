@@ -8,6 +8,7 @@
 .DS_Store
 /build
 /app/build
+**/build/
 /captures
 .externalNativeBuild
 .cxx
@@ -16,3 +17,9 @@ local.properties
 app/schemas
 .wrangler/
 .aider*
+
+# Local release and promo artifacts
+*.apk
+/Evexia-promo-9x16.mp4
+/SAMPLES/
+/onboarding_imports.txt
