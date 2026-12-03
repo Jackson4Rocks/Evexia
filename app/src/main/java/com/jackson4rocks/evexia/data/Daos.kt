@@ -38,6 +38,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: Long): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE generatedForPortionId = :portionId LIMIT 1")
+    suspend fun getGeneratedForPortion(portionId: Long): TaskEntity?
+
     @Query("SELECT * FROM tasks WHERE completed = 0 ORDER BY dueDate ASC, dueMinutes ASC")
     suspend fun getPending(): List<TaskEntity>
 
@@ -70,6 +73,45 @@ interface TimetableDao {
 
     @Query("DELETE FROM timetable WHERE id = :id")
     suspend fun deleteById(id: Long)
+}
+
+@Dao
+interface ExamDao {
+    @Query("SELECT * FROM exams ORDER BY examDate ASC, startMinutes ASC, id ASC")
+    fun observeAll(): Flow<List<ExamEntity>>
+
+    @Query("SELECT * FROM exams WHERE id = :id")
+    suspend fun getById(id: Long): ExamEntity?
+
+    @Upsert
+    suspend fun upsert(exam: ExamEntity): Long
+
+    @Query("DELETE FROM exams WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("SELECT * FROM exam_portions ORDER BY done ASC, position ASC, id ASC")
+    fun observeAllPortions(): Flow<List<ExamPortionEntity>>
+
+    @Query("SELECT * FROM exam_portions WHERE examId = :examId ORDER BY done ASC, position ASC, id ASC")
+    suspend fun getPortionsFor(examId: Long): List<ExamPortionEntity>
+
+    @Upsert
+    suspend fun upsertPortion(portion: ExamPortionEntity): Long
+
+    @Query(
+        "UPDATE exam_portions SET done = :done, " +
+            "status = CASE WHEN :done = 1 THEN 'COMPLETED' ELSE 'NOT_STARTED' END WHERE id = :id",
+    )
+    suspend fun setPortionDone(id: Long, done: Boolean)
+
+    @Query("DELETE FROM exam_portions WHERE id = :id")
+    suspend fun deletePortion(id: Long)
+
+    @Query("DELETE FROM exam_portions WHERE examId = :examId AND done = 1")
+    suspend fun deleteDonePortions(examId: Long)
+
+    @Query("UPDATE exam_portions SET status = :status, done = :done WHERE id = :id")
+    suspend fun setPortionStatus(id: Long, status: String, done: Boolean)
 }
 
 @Dao
@@ -116,6 +158,9 @@ interface FlashcardDao {
     @Query("SELECT * FROM flashcards WHERE setId = :setId ORDER BY position ASC, id ASC")
     suspend fun getCards(setId: Long): List<FlashcardEntity>
 
+    @Query("SELECT * FROM flashcards WHERE id = :id")
+    suspend fun getCard(id: Long): FlashcardEntity?
+
     @Upsert
     suspend fun upsertCard(card: FlashcardEntity): Long
 
@@ -151,4 +196,49 @@ interface LibraryDao {
 
     @Query("DELETE FROM library WHERE lastOpenedAt IS NOT NULL")
     suspend fun clearHistory()
+}
+
+@Dao
+interface FocusSessionDao {
+    @Query("SELECT * FROM focus_sessions ORDER BY startedAt DESC")
+    fun observeAll(): Flow<List<FocusSessionEntity>>
+
+    @Query("SELECT * FROM focus_sessions WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    suspend fun getActive(): FocusSessionEntity?
+
+    @Query("SELECT * FROM focus_sessions WHERE id = :id")
+    suspend fun getById(id: Long): FocusSessionEntity?
+
+    @Upsert
+    suspend fun upsert(session: FocusSessionEntity): Long
+
+    @Query("UPDATE focus_sessions SET endedAt = :endedAt, completed = :completed WHERE id = :id")
+    suspend fun finish(id: Long, endedAt: Long, completed: Boolean)
+}
+
+@Dao
+interface AttendanceDao {
+    @Query("SELECT * FROM attendance_records ORDER BY dateEpochDay DESC, id DESC")
+    fun observeAll(): Flow<List<AttendanceRecordEntity>>
+
+    @Query("SELECT * FROM attendance_records WHERE subjectId = :subjectId AND dateEpochDay = :date LIMIT 1")
+    suspend fun getForDate(subjectId: Long, date: Long): AttendanceRecordEntity?
+
+    @Upsert
+    suspend fun upsert(record: AttendanceRecordEntity): Long
+
+    @Query("DELETE FROM attendance_records WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface AssessmentDao {
+    @Query("SELECT * FROM assessments ORDER BY assessmentDate DESC, id DESC")
+    fun observeAll(): Flow<List<AssessmentEntity>>
+
+    @Upsert
+    suspend fun upsert(assessment: AssessmentEntity): Long
+
+    @Query("DELETE FROM assessments WHERE id = :id")
+    suspend fun delete(id: Long)
 }

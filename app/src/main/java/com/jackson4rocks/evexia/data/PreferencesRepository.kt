@@ -8,8 +8,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.io.File
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 
 private val Context.docFlowDataStore: DataStore<Preferences> by preferencesDataStore(name = "docflow_preferences")
 
@@ -25,6 +29,7 @@ enum class IdentityField {
 }
 
 data class AppPreferences(
+    val onboardingComplete: Boolean = true,
     val displayName: String = "Student",
     val schoolName: String = "",
     val identityNumber: String = "",
@@ -36,7 +41,9 @@ data class AppPreferences(
     val profileImagePath: String? = null,
     val schoolLogoPath: String? = null,
     val themeMode: String = "SYSTEM",
-    val accent: String = "LIME",
+    val accent: String = "MINT",
+    val launcherIcon: String = "AUTO",
+    val privacyLock: Boolean = false,
     val reduceMotion: Boolean = false,
     val weekStartsMonday: Boolean = true,
     val showWeekends: Boolean = false,
@@ -51,6 +58,7 @@ data class AppPreferences(
 class PreferencesRepository(private val context: Context) {
 
     private object Keys {
+        val onboarded = booleanPreferencesKey("onboarding_complete")
         val displayName = stringPreferencesKey("display_name")
         val school = stringPreferencesKey("school")
         val idNumber = stringPreferencesKey("id_number")
@@ -63,6 +71,8 @@ class PreferencesRepository(private val context: Context) {
         val logoPath = stringPreferencesKey("logo_path")
         val theme = stringPreferencesKey("theme")
         val accent = stringPreferencesKey("accent")
+        val launcherIcon = stringPreferencesKey("launcher_icon")
+        val privacyLock = booleanPreferencesKey("privacy_lock")
         val reduceMotion = booleanPreferencesKey("reduce_motion")
         val weekMonday = booleanPreferencesKey("week_monday")
         val showWeekends = booleanPreferencesKey("show_weekends")
@@ -74,8 +84,34 @@ class PreferencesRepository(private val context: Context) {
         val showCompleted = booleanPreferencesKey("show_completed")
     }
 
+    init {
+        // One-time migration for installs that predate the onboarding flow:
+        // stored data present + no explicit flag yet → mark onboarded so the
+        // welcome flow never ambushes them later. Explicit from here on —
+        // nothing mid-flow secretly flips the gate, and process recreations
+        // during onboarding (e.g. returning from the photo picker) are harmless.
+        runBlocking { seedOnboardingFlag() }
+    }
+
+    /** Returns true only when it actually wrote the flag. */
+    private suspend fun seedOnboardingFlag(): Boolean {
+        var wrote = false
+        context.docFlowDataStore.edit { prefs ->
+            val flagged = Keys.onboarded in prefs
+            val hasHistory = prefs.asMap().isNotEmpty()
+            if (!flagged && hasHistory) {
+                prefs[Keys.onboarded] = true
+                wrote = true
+            }
+        }
+        return wrote
+    }
+
     val preferences: Flow<AppPreferences> = context.docFlowDataStore.data.map { p ->
         AppPreferences(
+            // Explicit only: set at the end of the farewell splash, or seeded
+            // once above for install-era migrations.
+            onboardingComplete = p[Keys.onboarded] == true,
             displayName = p[Keys.displayName] ?: "Student",
             schoolName = p[Keys.school] ?: "",
             identityNumber = p[Keys.idNumber] ?: "",
@@ -87,7 +123,9 @@ class PreferencesRepository(private val context: Context) {
             profileImagePath = p[Keys.profilePath],
             schoolLogoPath = p[Keys.logoPath],
             themeMode = p[Keys.theme] ?: "SYSTEM",
-            accent = p[Keys.accent] ?: "LIME",
+            accent = p[Keys.accent] ?: "MINT",
+            launcherIcon = p[Keys.launcherIcon] ?: "AUTO",
+            privacyLock = p[Keys.privacyLock] ?: false,
             reduceMotion = p[Keys.reduceMotion] ?: false,
             weekStartsMonday = p[Keys.weekMonday] ?: true,
             showWeekends = p[Keys.showWeekends] ?: false,
@@ -116,6 +154,11 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setTheme(mode: String) = context.docFlowDataStore.edit { it[Keys.theme] = mode }
     suspend fun setAccent(accent: String) = context.docFlowDataStore.edit { it[Keys.accent] = accent }
+    suspend fun setLauncherIcon(icon: String) = context.docFlowDataStore.edit { it[Keys.launcherIcon] = icon }
+    suspend fun setPrivacyLock(enabled: Boolean) =
+        context.docFlowDataStore.edit { it[Keys.privacyLock] = enabled }
+    suspend fun setOnboardingComplete(value: Boolean) =
+        context.docFlowDataStore.edit { it[Keys.onboarded] = value }
     suspend fun setReduceMotion(value: Boolean) = context.docFlowDataStore.edit { it[Keys.reduceMotion] = value }
     suspend fun setWeekStartsMonday(value: Boolean) = context.docFlowDataStore.edit { it[Keys.weekMonday] = value }
     suspend fun setShowWeekends(value: Boolean) = context.docFlowDataStore.edit { it[Keys.showWeekends] = value }
@@ -135,6 +178,111 @@ class PreferencesRepository(private val context: Context) {
             preferences.remove(model)
         }
     }
+
+    suspend fun exportBackupJson(): String {
+        val preferences = context.docFlowDataStore.data.first()
+        return JSONObject().apply {
+            preferences.asMap().forEach { (key, value) ->
+                if (key.name != "flow_ai_api_key" && key.name != "flow_ai_model") {
+                    put(key.name, value)
+                }
+            }
+        }.toString()
+    }
+
+    suspend fun importBackupJson(raw: String, previousFilesPath: String?) {
+        val json = JSONObject(raw)
+        validateBackupJson(json)
+        val stringKeys = setOf(
+            "display_name", "school", "id_number", "program", "year", "blood_group",
+            "emergency", "school_email", "profile_path", "logo_path", "theme", "accent",
+            "launcher_icon", "page_size", "scan_filter",
+        )
+        val booleanKeys = setOf(
+            "onboarding_complete", "privacy_lock", "reduce_motion", "week_monday", "show_weekends",
+            "reminders", "print_monochrome", "show_completed",
+        )
+        val integerKeys = setOf("reminder_lead")
+        val names = json.keys().asSequence().toSet()
+        val currentFilesPath = context.filesDir.absolutePath
+        context.docFlowDataStore.edit { preferences ->
+            preferences.clear()
+            names.forEach { name ->
+                when (name) {
+                    in stringKeys -> {
+                        var value = json.getString(name)
+                        if (name == "profile_path" || name == "logo_path") {
+                            value = value.rebaseFilesPath(previousFilesPath, currentFilesPath)
+                        }
+                        preferences[stringPreferencesKey(name)] = value
+                    }
+                    in booleanKeys -> preferences[booleanPreferencesKey(name)] = json.getBoolean(name)
+                    in integerKeys -> preferences[intPreferencesKey(name)] = json.getInt(name)
+                }
+            }
+        }
+    }
+
+    fun validateBackupJson(raw: String) {
+        validateBackupJson(JSONObject(raw))
+    }
+
+    private fun validateBackupJson(json: JSONObject) {
+        val stringKeys = setOf(
+            "display_name", "school", "id_number", "program", "year", "blood_group",
+            "emergency", "school_email", "profile_path", "logo_path", "theme", "accent",
+            "launcher_icon", "page_size", "scan_filter",
+        )
+        val booleanKeys = setOf(
+            "onboarding_complete", "privacy_lock", "reduce_motion", "week_monday", "show_weekends",
+            "reminders", "print_monochrome", "show_completed",
+        )
+        val integerKeys = setOf("reminder_lead")
+        val allowedKeys = stringKeys + booleanKeys + integerKeys
+        val names = json.keys().asSequence().toSet()
+        require(names.all { it in allowedKeys }) { "This backup contains unknown settings." }
+        names.forEach { name ->
+            when (name) {
+                in stringKeys -> {
+                    val value = json.getString(name)
+                    when (name) {
+                        "theme" -> require(value in setOf("SYSTEM", "LIGHT", "DARK", "AMOLED")) {
+                            "This backup contains an unsupported theme."
+                        }
+                        "accent" -> require(value in setOf("LIME", "SKY", "PEACH", "LILAC", "MINT", "MONOCHROME")) {
+                            "This backup contains an unsupported accent."
+                        }
+                        "launcher_icon" -> require(
+                            value in setOf("AUTO", "LIME", "SKY", "PEACH", "LILAC", "MINT", "MONOCHROME"),
+                        ) {
+                            "This backup contains an unsupported app icon."
+                        }
+                    }
+                }
+                in booleanKeys -> json.getBoolean(name)
+                in integerKeys -> json.getInt(name)
+            }
+        }
+    }
+
+    private fun String.rebaseFilesPath(previousRoot: String?, currentRoot: String): String {
+        val destination = File(currentRoot).canonicalFile
+        val source = File(previousRoot ?: currentRoot).canonicalFile
+        val sourceFile = File(this).canonicalFile
+        require(sourceFile.toPath().startsWith(source.toPath())) {
+            "The backup contains a profile image outside Evexia's private storage."
+        }
+        val relative = sourceFile.relativeTo(source)
+        require(relative.invariantSeparatorsPath.substringBefore('/') == "profile") {
+            "The backup contains a profile image outside Evexia's profile storage."
+        }
+        val restored = File(destination, relative.path).canonicalFile
+        require(restored.toPath().startsWith(destination.toPath())) {
+            "The backup contains an unsafe profile image path."
+        }
+        return restored.absolutePath
+    }
+
     suspend fun setProfileImage(path: String?) = context.docFlowDataStore.edit {
         if (path == null) it.remove(Keys.profilePath) else it[Keys.profilePath] = path
     }
