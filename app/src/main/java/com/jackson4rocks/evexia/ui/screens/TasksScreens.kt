@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +61,7 @@ import com.jackson4rocks.evexia.ui.components.DividerLine
 import com.jackson4rocks.evexia.ui.components.EmptyState
 import com.jackson4rocks.evexia.ui.components.GlassSurface
 import com.jackson4rocks.evexia.ui.components.Icon
+import com.jackson4rocks.evexia.ui.components.LiveCountdownText
 import com.jackson4rocks.evexia.ui.components.PagePadding
 import com.jackson4rocks.evexia.ui.components.PrimaryButton
 import com.jackson4rocks.evexia.ui.components.ScreenHeader
@@ -67,6 +70,7 @@ import com.jackson4rocks.evexia.ui.components.SecondaryButton
 import com.jackson4rocks.evexia.ui.components.SegmentedControl
 import com.jackson4rocks.evexia.ui.components.TaskRow
 import com.jackson4rocks.evexia.ui.components.pressable
+import com.jackson4rocks.evexia.ui.components.rememberLiveCountdown
 import com.jackson4rocks.evexia.ui.theme.DF
 import com.jackson4rocks.evexia.util.DateUtils
 import com.jackson4rocks.evexia.util.showDatePicker
@@ -134,13 +138,11 @@ fun TasksScreen(
             }
         }
         Spacer(Modifier.height(15.dp))
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = BottomContentPadding + 10.dp),
-        ) {
-            if (filtered.isEmpty()) {
+        if (filtered.isEmpty()) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(bottom = BottomContentPadding + 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 EmptyState(
                     icon = when (filter) {
                         2 -> Icons.Outlined.TaskAlt
@@ -162,13 +164,19 @@ fun TasksScreen(
                     actionLabel = if (filter == 3) null else "Add a task",
                     onAction = if (filter == 3) null else onAddTask,
                 )
-            } else {
+            }
+        } else {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(bottom = BottomContentPadding + 10.dp),
+            ) {
                 GlassSurface(
-                    Modifier.fillMaxWidth().padding(horizontal = PagePadding),
+                    Modifier.fillMaxWidth().weight(1f).padding(horizontal = PagePadding),
                     contentPadding = PaddingValues(vertical = 3.dp),
                 ) {
-                    Column {
-                        filtered.forEachIndexed { index, task ->
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        itemsIndexed(filtered, key = { _, task -> task.id }) { index, task ->
                             TaskRow(
                                 task = task,
                                 subject = state.subject(task.subjectId),
@@ -348,6 +356,11 @@ fun TaskEditorScreen(
                     }
                 }
             }
+            if (dueDate != null) {
+                Spacer(Modifier.height(12.dp))
+                TaskCountdownPreview(taskCompleted = taskCompleted, dueDate = dueDate!!, dueMinutes = dueMinutes)
+                Spacer(Modifier.height(12.dp))
+            }
             Spacer(Modifier.height(20.dp))
             FieldLabel("Priority")
             Spacer(Modifier.height(8.dp))
@@ -473,6 +486,60 @@ private fun FieldLabel(text: String) {
         style = DF.type.caption.copy(color = DF.colors.textSecondary, fontWeight = FontWeight.Medium),
         modifier = Modifier.padding(start = 4.dp),
     )
+}
+
+/** Live Aevum-style countdown preview for the chosen due moment. */
+@Composable
+private fun TaskCountdownPreview(taskCompleted: Boolean, dueDate: Long, dueMinutes: Int?) {
+    val colors = DF.colors
+    val type = DF.type
+    val targetMillis = DateUtils.dueLocalDateTime(dueDate, dueMinutes)
+        .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val countdown = rememberLiveCountdown(targetMillis)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(17.dp))
+            .background(colors.glassQuiet)
+            .border(1.dp, colors.border, RoundedCornerShape(17.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText(
+                text = "COUNTDOWN",
+                style = type.label.copy(color = colors.accentInk, fontSize = 8.sp, letterSpacing = 1.4.sp),
+            )
+            BasicText(
+                text = when {
+                    taskCompleted -> "Already done"
+                    countdown.label != null -> "Time left on the clock"
+                    else -> "This moment has passed"
+                },
+                style = type.caption.copy(color = colors.textSecondary),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        if (!taskCompleted) {
+            if (countdown.label != null) {
+                LiveCountdownText(
+                    targetMillis = targetMillis,
+                    color = if (countdown.millisLeft < 60 * 60 * 1000L) colors.danger else colors.accentInk,
+                    style = type.cardTitle.copy(fontSize = 19.sp, lineHeight = 24.sp),
+                    bold = true,
+                )
+            } else {
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(colors.dangerSoft)
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                ) {
+                    BasicText("PASSED", style = type.label.copy(color = colors.danger, fontSize = 8.sp))
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +55,6 @@ import com.jackson4rocks.evexia.ui.AppUiState
 import com.jackson4rocks.evexia.ui.components.AccentIconButton
 import com.jackson4rocks.evexia.ui.components.AppChip
 import com.jackson4rocks.evexia.ui.components.AppTextField
-import com.jackson4rocks.evexia.ui.components.BottomContentPadding
 import com.jackson4rocks.evexia.ui.components.ConfirmDialog
 import com.jackson4rocks.evexia.ui.components.DividerLine
 import com.jackson4rocks.evexia.ui.components.EmptyState
@@ -196,13 +197,8 @@ fun LibraryScreen(
             }
         }
         Spacer(Modifier.height(13.dp))
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = BottomContentPadding),
-        ) {
-            if (filtered.isEmpty()) {
+        if (filtered.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
                 EmptyState(
                     icon = if (tab == 2) Icons.Filled.Link else Icons.Outlined.FolderOpen,
                     title = when (tab) {
@@ -220,29 +216,34 @@ fun LibraryScreen(
                         if (tab == 2) showLinkSheet = true else importLauncher.launch(arrayOf("*/*"))
                     },
                 )
-            } else {
-                GlassSurface(
-                    Modifier.fillMaxWidth().padding(horizontal = PagePadding),
-                    contentPadding = PaddingValues(vertical = 3.dp),
-                ) {
-                    Column {
-                        filtered.forEachIndexed { index, item ->
-                            LibraryRow(
-                                item = item,
-                                subject = state.subject(item.subjectId),
-                                onClick = { onOpenItem(item) },
-                                onMore = { selected = item },
+            }
+        } else {
+            GlassSurface(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = PagePadding),
+                contentPadding = PaddingValues(vertical = 3.dp),
+            ) {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    itemsIndexed(filtered, key = { _, item -> item.id }) { index, item ->
+                        LibraryRow(
+                            item = item,
+                            subject = state.subject(item.subjectId),
+                            onClick = { onOpenItem(item) },
+                            onMore = { selected = item },
+                        )
+                        if (index < filtered.lastIndex) DividerLine()
+                    }
+                    item {
+                        Spacer(Modifier.height(14.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            BasicText(
+                                text = "Tap to open · more for print, move, share or delete",
+                                style = type.caption.copy(color = colors.textTertiary, fontSize = 10.sp),
                             )
-                            if (index < filtered.lastIndex) DividerLine()
                         }
                     }
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    BasicText(
-                        text = "Tap to open · more for print, move, share or delete",
-                        style = type.caption.copy(color = colors.textTertiary, fontSize = 10.sp),
-                    )
                 }
             }
         }

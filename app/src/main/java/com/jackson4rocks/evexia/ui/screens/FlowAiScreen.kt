@@ -99,7 +99,11 @@ import com.jackson4rocks.evexia.util.FlowAiDocuments
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FlowAiScreen(state: AppUiState) {
+fun FlowAiScreen(
+    state: AppUiState,
+    onSaveStudyNote: (String, String, Long?) -> Unit,
+    onSaveStudyFlashcards: (String, Long?, List<Pair<String, String>>) -> Unit,
+) {
     val colors = DF.colors
     val type = DF.type
     val vm: FlowAiViewModel = viewModel()
@@ -108,6 +112,8 @@ fun FlowAiScreen(state: AppUiState) {
     val status by vm.status.collectAsStateWithLifecycle()
     val aiAvailability by vm.aiAvailability.collectAsStateWithLifecycle()
     val aiSetupMessage by vm.aiSetupMessage.collectAsStateWithLifecycle()
+    val generatedStudyMaterial by vm.generatedStudyMaterial.collectAsStateWithLifecycle()
+    val studyGenerationError by vm.studyGenerationError.collectAsStateWithLifecycle()
     val aiReady = aiAvailability == FlowAiAvailability.READY
     val history by vm.history.collectAsStateWithLifecycle()
     val currentConversationId by vm.currentConversationId.collectAsStateWithLifecycle()
@@ -116,6 +122,7 @@ fun FlowAiScreen(state: AppUiState) {
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var confirmClearHistory by rememberSaveable { mutableStateOf(false) }
     var showDocumentPicker by rememberSaveable { mutableStateOf(false) }
+    var showStudyTools by rememberSaveable { mutableStateOf(false) }
     var showPlusMenu by rememberSaveable { mutableStateOf(false) }
     var thinkMore by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -128,6 +135,41 @@ fun FlowAiScreen(state: AppUiState) {
         if (uri != null) {
             vm.summariseUri(uri, thinkMore = thinkMore)
         }
+    }
+
+    if (showStudyTools) {
+        StudyToolsPickerSheet(
+            state = state,
+            generating = busy,
+            onDismiss = { showStudyTools = false },
+            onGenerateNote = { note, kind ->
+                showStudyTools = false
+                vm.generateStudyMaterial(note, kind)
+            },
+            onGenerateItem = { item, kind ->
+                showStudyTools = false
+                vm.generateStudyMaterial(item, kind)
+            },
+        )
+    }
+
+    generatedStudyMaterial?.let { material ->
+        GeneratedStudyMaterialSheet(
+            material = material,
+            onDismiss = vm::clearGeneratedStudyMaterial,
+            onSaveNote = onSaveStudyNote,
+            onSaveFlashcards = onSaveStudyFlashcards,
+        )
+    }
+
+    if (studyGenerationError != null && !busy) {
+        ConfirmDialog(
+            title = "Couldn't generate study material",
+            message = studyGenerationError.orEmpty(),
+            confirmLabel = "OK",
+            onConfirm = vm::clearGeneratedStudyMaterial,
+            onDismiss = vm::clearGeneratedStudyMaterial,
+        )
     }
 
     LaunchedEffect(currentConversationId, messages.size, busy) {
@@ -268,6 +310,10 @@ fun FlowAiScreen(state: AppUiState) {
                     onToggleThinkMore = {
                         thinkMore = !thinkMore
                         showPlusMenu = false
+                    },
+                    onStudyTools = {
+                        showPlusMenu = false
+                        showStudyTools = true
                     },
                 )
                 Spacer(Modifier.height(8.dp))
@@ -952,6 +998,7 @@ private fun PlusMenu(
     thinkMore: Boolean,
     onAddFiles: () -> Unit,
     onToggleThinkMore: () -> Unit,
+    onStudyTools: () -> Unit,
 ) {
     GlassSurface(
         modifier = Modifier
@@ -962,6 +1009,13 @@ private fun PlusMenu(
         contentPadding = PaddingValues(5.dp),
     ) {
         Column {
+            PlusMenuRow(
+                icon = Icons.Outlined.AutoAwesome,
+                title = "AI study tools",
+                subtitle = "Create flashcards, quizzes, or revision notes",
+                onClick = onStudyTools,
+            )
+            DividerLine(Modifier.padding(start = 52.dp, end = 10.dp))
             PlusMenuRow(
                 icon = Icons.Outlined.AttachFile,
                 title = "Add Photos or Files",

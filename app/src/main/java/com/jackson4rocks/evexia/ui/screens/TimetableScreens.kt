@@ -78,6 +78,8 @@ fun TimetableScreen(
     state: AppUiState,
     onAddClass: (Int) -> Unit,
     onEditClass: (Long) -> Unit,
+    onAddExam: () -> Unit,
+    onOpenExam: (Long) -> Unit,
 ) {
     val colors = DF.colors
     val type = DF.type
@@ -88,87 +90,108 @@ fun TimetableScreen(
     var selectedDay by rememberSaveable { mutableIntStateOf(LocalDate.now().dayOfWeek.value) }
     val activeDay = if (selectedDay in days) selectedDay else days.first()
     var weekView by rememberSaveable { mutableStateOf(false) }
+    var examView by rememberSaveable { mutableStateOf(false) }
     val nowMinutes = LocalTime.now().hour * 60 + LocalTime.now().minute
     val todayClasses = state.timetable.filter { it.dayOfWeek == LocalDate.now().dayOfWeek.value }
     val dayClasses = state.timetable
         .filter { it.dayOfWeek == activeDay }
         .sortedBy { it.startMinutes }
+    val today = LocalDate.now().toEpochDay()
+    val examsAhead = state.exams.count { it.examDate >= today }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTitle(
-            title = "Timetable",
+            title = "Events",
             eyebrow = "The shape of your week",
-            subtitle = "${state.timetable.size} ${if (state.timetable.size == 1) "class" else "classes"} · ${todayClasses.size} today",
+            subtitle =
+                "${state.timetable.size} ${if (state.timetable.size == 1) "class" else "classes"} · " +
+                    if (examsAhead == 0) "no exams ahead" else "$examsAhead ${if (examsAhead == 1) "exam" else "exams"} ahead",
             trailing = {
                 AccentIconButton(
                     icon = Icons.Filled.Add,
-                    contentDescription = "Add a class",
-                    onClick = { onAddClass(activeDay) },
+                    contentDescription = if (examView) "Add an exam" else "Add a class",
+                    onClick = { if (examView) onAddExam() else onAddClass(activeDay) },
                     size = 40.dp,
                 )
             },
         )
         Spacer(Modifier.height(16.dp))
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = PagePadding),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            days.forEach { day ->
-                val selected = activeDay == day && !weekView
-                val count = state.timetable.count { it.dayOfWeek == day }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(17.dp))
-                        .background(if (selected) colors.accent else colors.glassQuiet)
-                        .border(
-                            1.dp,
-                            if (selected) Color.Transparent else colors.border,
-                            RoundedCornerShape(17.dp),
+        Box(Modifier.padding(horizontal = PagePadding)) {
+            SegmentedControl(
+                items = listOf("Classes", "Exams"),
+                selectedIndex = if (examView) 1 else 0,
+                onSelected = { examView = it == 1 },
+            )
+        }
+        if (!examView) {
+            Spacer(Modifier.height(13.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = PagePadding),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                days.forEach { day ->
+                    val selected = activeDay == day && !weekView
+                    val count = state.timetable.count { it.dayOfWeek == day }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(if (selected) colors.accent else colors.glassQuiet)
+                            .border(
+                                1.dp,
+                                if (selected) Color.Transparent else colors.border,
+                                RoundedCornerShape(17.dp),
+                            )
+                            .pressable {
+                                weekView = false
+                                selectedDay = day
+                            }
+                            .padding(vertical = 9.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        BasicText(
+                            text = DateUtils.dayInitial(day),
+                            style = type.cardTitle.copy(
+                                color = if (selected) colors.onAccent else colors.textPrimary,
+                                fontSize = 13.sp,
+                            ),
                         )
-                        .pressable {
-                            weekView = false
-                            selectedDay = day
-                        }
-                        .padding(vertical = 9.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    BasicText(
-                        text = DateUtils.dayInitial(day),
-                        style = type.cardTitle.copy(
-                            color = if (selected) colors.onAccent else colors.textPrimary,
-                            fontSize = 13.sp,
-                        ),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        repeat(count.coerceAtMost(3)) {
-                            Box(
-                                Modifier
-                                    .size(3.5.dp)
-                                    .clip(CircleShape)
-                                    .background(if (selected) colors.onAccent.copy(alpha = 0.55f) else colors.accentInk.copy(alpha = 0.6f)),
-                            )
-                        }
-                        if (count == 0) {
-                            Box(
-                                Modifier
-                                    .size(3.5.dp)
-                                    .clip(CircleShape)
-                                    .background(if (DateUtils.isToday(day)) colors.accentInk else colors.borderStrong),
-                            )
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            repeat(count.coerceAtMost(3)) {
+                                Box(
+                                    Modifier
+                                        .size(3.5.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (selected) {
+                                                colors.onAccent.copy(alpha = 0.55f)
+                                            } else {
+                                                colors.accentInk.copy(alpha = 0.6f)
+                                            },
+                                        ),
+                                )
+                            }
+                            if (count == 0) {
+                                Box(
+                                    Modifier
+                                        .size(3.5.dp)
+                                        .clip(CircleShape)
+                                        .background(if (DateUtils.isToday(day)) colors.accentInk else colors.borderStrong),
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-        Spacer(Modifier.height(13.dp))
-        Box(Modifier.padding(horizontal = PagePadding)) {
-            SegmentedControl(
-                items = listOf("Day", "Week"),
-                selectedIndex = if (weekView) 1 else 0,
-                onSelected = { weekView = it == 1 },
-            )
+            Spacer(Modifier.height(13.dp))
+            Box(Modifier.padding(horizontal = PagePadding)) {
+                SegmentedControl(
+                    items = listOf("Day", "Week"),
+                    selectedIndex = if (weekView) 1 else 0,
+                    onSelected = { weekView = it == 1 },
+                )
+            }
         }
         Spacer(Modifier.height(16.dp))
         Column(
@@ -177,7 +200,9 @@ fun TimetableScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = BottomContentPadding + 8.dp),
         ) {
-            if (!weekView) {
+            if (examView) {
+                ExamTimetableSection(state = state, onAddExam = onAddExam, onOpenExam = onOpenExam)
+            } else if (!weekView) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = PagePadding),
                     verticalAlignment = Alignment.CenterVertically,

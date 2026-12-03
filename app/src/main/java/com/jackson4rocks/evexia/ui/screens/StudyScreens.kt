@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -65,7 +68,6 @@ import com.jackson4rocks.evexia.ui.AppUiState
 import com.jackson4rocks.evexia.ui.components.AccentIconButton
 import com.jackson4rocks.evexia.ui.components.AppChip
 import com.jackson4rocks.evexia.ui.components.AppTextField
-import com.jackson4rocks.evexia.ui.components.BottomContentPadding
 import com.jackson4rocks.evexia.ui.components.CompactEmpty
 import com.jackson4rocks.evexia.ui.components.ConfirmDialog
 import com.jackson4rocks.evexia.ui.components.DividerLine
@@ -104,156 +106,174 @@ fun StudyScreen(
     val colors = DF.colors
     val type = DF.type
     var creatingSet by remember { mutableStateOf(false) }
-    val recentNotes = state.notes.sortedByDescending { it.updatedAt }.take(3)
+    val recentNotes = remember(state.notes) { state.notes.sortedByDescending { it.updatedAt }.take(3) }
+    val flashcardSets = remember(state.flashcardSets) {
+        state.flashcardSets.sortedByDescending { it.createdAt }
+    }
+    val cardCounts = remember(state.flashcards) {
+        state.flashcards.groupingBy { it.setId }.eachCount()
+    }
     val totalCards = state.flashcards.size
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(bottom = 24.dp),
+    LazyColumn(
+        Modifier.fillMaxSize().navigationBarsPadding(),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        ScreenHeader(
-            title = "Study",
-            onBack = onBack,
-            eyebrow = "Notes & flashcards",
-        )
-        BasicText(
-            text = "${state.notes.size} notes · ${state.flashcardSets.size} sets · $totalCards cards",
-            style = type.caption.copy(color = colors.textTertiary),
-            modifier = Modifier.padding(horizontal = PagePadding, vertical = 4.dp),
-        )
-        Spacer(Modifier.height(12.dp))
-        GlassSurface(
-            Modifier.fillMaxWidth().padding(horizontal = PagePadding),
-            shape = Radii.hero,
-            accentTint = true,
-            contentPadding = PaddingValues(20.dp),
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(colors.accentSoft),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Outlined.Lightbulb, null, tint = colors.accentInk, modifier = Modifier.size(19.dp))
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    BasicText(
-                        text = "THE STUDY LOOP",
-                        style = type.label.copy(color = colors.textSecondary),
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                BasicText(
-                    text = "Write it down.\nThen test yourself.",
-                    style = type.display.copy(color = colors.textPrimary, fontSize = 28.sp, lineHeight = 31.sp),
-                )
-                Spacer(Modifier.height(7.dp))
-                BasicText(
-                    text = "Short notes and active recall beat rereading every time.",
-                    style = type.bodySmall.copy(color = colors.textSecondary),
-                )
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    SecondaryButton(
-                        label = "New note",
-                        onClick = onAddNote,
-                        icon = Icons.Outlined.NoteAlt,
-                        modifier = Modifier.weight(1f),
-                    )
-                    SecondaryButton(
-                        label = "New set",
-                        onClick = { creatingSet = true },
-                        icon = Icons.Filled.Add,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+        item(key = "study-header") {
+            ScreenHeader(
+                title = "Study",
+                onBack = onBack,
+                eyebrow = "Notes & flashcards",
+            )
+            BasicText(
+                text = "${state.notes.size} notes · ${state.flashcardSets.size} sets · $totalCards cards",
+                style = type.caption.copy(color = colors.textTertiary),
+                modifier = Modifier.padding(horizontal = PagePadding, vertical = 4.dp),
+            )
+            Spacer(Modifier.height(12.dp))
         }
-        Spacer(Modifier.height(22.dp))
-        SectionHeader(
-            title = "Recent notes",
-            action = if (state.notes.isEmpty()) null else "See all",
-            onAction = onAllNotes,
-        )
-        Spacer(Modifier.height(8.dp))
-        if (recentNotes.isEmpty()) {
+        item(key = "study-intro") {
             GlassSurface(
                 Modifier.fillMaxWidth().padding(horizontal = PagePadding),
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                CompactEmpty(
-                    title = "No notes yet",
-                    message = "Capture a thought before it disappears.",
-                    action = "Write one",
-                    onAction = onAddNote,
-                )
-            }
-        } else {
-            GlassSurface(
-                Modifier.fillMaxWidth().padding(horizontal = PagePadding),
-                contentPadding = PaddingValues(vertical = 3.dp),
+                shape = Radii.hero,
+                accentTint = true,
+                contentPadding = PaddingValues(20.dp),
             ) {
                 Column {
-                    recentNotes.forEachIndexed { index, note ->
-                        NoteRow(
-                            note = note,
-                            subject = state.subject(note.subjectId),
-                            onClick = { onEditNote(note.id) },
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(colors.accentSoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Outlined.Lightbulb, null, tint = colors.accentInk, modifier = Modifier.size(19.dp))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        BasicText(
+                            text = "THE STUDY LOOP",
+                            style = type.label.copy(color = colors.textSecondary),
                         )
-                        if (index < recentNotes.lastIndex) DividerLine()
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    BasicText(
+                        text = "Write it down.\nThen test yourself.",
+                        style = type.display.copy(color = colors.textPrimary, fontSize = 28.sp, lineHeight = 31.sp),
+                    )
+                    Spacer(Modifier.height(7.dp))
+                    BasicText(
+                        text = "Short notes and active recall beat rereading every time.",
+                        style = type.bodySmall.copy(color = colors.textSecondary),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        SecondaryButton(
+                            label = "New note",
+                            onClick = onAddNote,
+                            icon = Icons.Outlined.NoteAlt,
+                            modifier = Modifier.weight(1f),
+                        )
+                        SecondaryButton(
+                            label = "New set",
+                            onClick = { creatingSet = true },
+                            icon = Icons.Filled.Add,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
+            Spacer(Modifier.height(22.dp))
         }
-        Spacer(Modifier.height(22.dp))
-        SectionHeader(
-            title = "Flashcard sets",
-            action = "New set",
-            onAction = { creatingSet = true },
-        )
-        Spacer(Modifier.height(8.dp))
-        if (state.flashcardSets.isEmpty()) {
-            GlassSurface(
-                Modifier.fillMaxWidth().padding(horizontal = PagePadding),
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                CompactEmpty(
-                    title = "Nothing to recall yet",
-                    message = "Make a small set — five cards is plenty.",
-                    action = "Create set",
-                    onAction = { creatingSet = true },
-                )
+        item(key = "recent-notes-header") {
+            SectionHeader(
+                title = "Recent notes",
+                action = if (state.notes.isEmpty()) null else "See all",
+                onAction = onAllNotes,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        item(key = "recent-notes") {
+            if (recentNotes.isEmpty()) {
+                GlassSurface(
+                    Modifier.fillMaxWidth().padding(horizontal = PagePadding),
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    CompactEmpty(
+                        title = "No notes yet",
+                        message = "Capture a thought before it disappears.",
+                        action = "Write one",
+                        onAction = onAddNote,
+                    )
+                }
+            } else {
+                GlassSurface(
+                    Modifier.fillMaxWidth().padding(horizontal = PagePadding),
+                    contentPadding = PaddingValues(vertical = 3.dp),
+                ) {
+                    Column {
+                        recentNotes.forEachIndexed { index, note ->
+                            NoteRow(
+                                note = note,
+                                subject = state.subject(note.subjectId),
+                                onClick = { onEditNote(note.id) },
+                            )
+                            if (index < recentNotes.lastIndex) DividerLine()
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+        }
+        item(key = "flashcard-sets-header") {
+            SectionHeader(
+                title = "Flashcard sets",
+                action = "New set",
+                onAction = { creatingSet = true },
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        if (flashcardSets.isEmpty()) {
+            item(key = "empty-flashcard-sets") {
+                GlassSurface(
+                    Modifier.fillMaxWidth().padding(horizontal = PagePadding),
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    CompactEmpty(
+                        title = "Nothing to recall yet",
+                        message = "Make a small set — five cards is plenty.",
+                        action = "Create set",
+                        onAction = { creatingSet = true },
+                    )
+                }
             }
         } else {
-            GlassSurface(
-                Modifier.fillMaxWidth().padding(horizontal = PagePadding),
-                contentPadding = PaddingValues(vertical = 3.dp),
-            ) {
-                Column {
-                    state.flashcardSets.sortedByDescending { it.createdAt }.forEachIndexed { index, set ->
+            itemsIndexed(flashcardSets, key = { _, set -> set.id }) { index, set ->
+                GlassSurface(
+                    Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 1.dp),
+                    contentPadding = PaddingValues(vertical = 3.dp),
+                    elevated = false,
+                ) {
+                    Column {
                         FlashcardSetRow(
                             set = set,
                             subject = state.subject(set.subjectId),
-                            cardCount = state.cardsFor(set.id).size,
+                            cardCount = cardCounts[set.id] ?: 0,
                             onClick = { onOpenSet(set.id) },
                         )
-                        if (index < state.flashcardSets.lastIndex) DividerLine()
+                        if (index < flashcardSets.lastIndex) DividerLine()
                     }
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            BasicText(
-                text = "Knowledge compounds quietly.",
-                style = type.serifItalic.copy(color = colors.textTertiary, fontSize = 16.sp),
-            )
+        item(key = "study-footer") {
+            Spacer(Modifier.height(24.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                BasicText(
+                    text = "Knowledge compounds quietly.",
+                    style = type.serifItalic.copy(color = colors.textTertiary, fontSize = 16.sp),
+                )
+            }
         }
     }
 
@@ -311,31 +331,27 @@ fun NotesScreen(
                 onAction = { onAddNote(subjectId) },
             )
         } else {
-            Column(
+            BasicText(
+                text = "${notes.size} ${if (notes.size == 1) "note" else "notes"} · newest first",
+                style = type.caption.copy(color = colors.textTertiary),
+                modifier = Modifier.padding(horizontal = PagePadding, vertical = 4.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            GlassSurface(
                 Modifier
+                    .fillMaxWidth()
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = BottomContentPadding),
+                    .padding(horizontal = PagePadding),
+                contentPadding = PaddingValues(vertical = 3.dp),
             ) {
-                BasicText(
-                    text = "${notes.size} ${if (notes.size == 1) "note" else "notes"} · newest first",
-                    style = type.caption.copy(color = colors.textTertiary),
-                    modifier = Modifier.padding(horizontal = PagePadding, vertical = 4.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-                GlassSurface(
-                    Modifier.fillMaxWidth().padding(horizontal = PagePadding),
-                    contentPadding = PaddingValues(vertical = 3.dp),
-                ) {
-                    Column {
-                        notes.forEachIndexed { index, note ->
-                            NoteRow(
-                                note = note,
-                                subject = state.subject(note.subjectId),
-                                onClick = { onEditNote(note.id) },
-                            )
-                            if (index < notes.lastIndex) DividerLine()
-                        }
+                LazyColumn(Modifier.fillMaxSize()) {
+                    itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
+                        NoteRow(
+                            note = note,
+                            subject = state.subject(note.subjectId),
+                            onClick = { onEditNote(note.id) },
+                        )
+                        if (index < notes.lastIndex) DividerLine()
                     }
                 }
             }
@@ -349,26 +365,38 @@ fun NoteEditorScreen(
     noteId: Long?,
     initialSubjectId: Long?,
     onBack: () -> Unit,
-    onSave: (NoteEntity) -> Unit,
+    onSave: (NoteEntity, (Long) -> Unit) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     val colors = DF.colors
     val type = DF.type
-    val existing = noteId?.let { id -> state.notes.firstOrNull { it.id == id } }
+    var activeNoteId by rememberSaveable(noteId) { mutableStateOf(noteId) }
+    val existing = activeNoteId?.let { id -> state.notes.firstOrNull { it.id == id } }
     var title by rememberSaveable(noteId) { mutableStateOf(existing?.title.orEmpty()) }
     var content by rememberSaveable(noteId) { mutableStateOf(existing?.content.orEmpty()) }
     var subjectId by rememberSaveable(noteId) { mutableStateOf(existing?.subjectId ?: initialSubjectId) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val words = remember(content) { content.trim().split(Regex("\\s+")).count { it.isNotBlank() } }
+    var isEditing by rememberSaveable(noteId) { mutableStateOf(noteId == null) }
+    val contentRanges = remember(content, isEditing) {
+        if (isEditing) emptyList() else noteContentRanges(content)
+    }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
-            title = if (existing == null) "New note" else "Edit note",
+            title = when {
+                activeNoteId == null -> "New note"
+                title.isBlank() -> "Note"
+                else -> title
+            },
             onBack = onBack,
-            eyebrow = if (existing == null) "A thought worth keeping" else DateUtils.relativeUpdated(existing.updatedAt),
+            eyebrow = when {
+                activeNoteId == null -> "A thought worth keeping"
+                isEditing -> "Editing saved note"
+                else -> DateUtils.relativeUpdated(existing?.updatedAt ?: System.currentTimeMillis())
+            },
             actions = {
-                if (existing != null) {
+                if (activeNoteId != null && isEditing) {
                     IconButton(
                         icon = Icons.Filled.DeleteOutline,
                         contentDescription = "Delete note",
@@ -376,102 +404,174 @@ fun NoteEditorScreen(
                         size = 40.dp,
                         tint = colors.danger,
                     )
+                } else if (activeNoteId != null) {
+                    IconButton(
+                        icon = Icons.Filled.Edit,
+                        contentDescription = "Edit note",
+                        onClick = { isEditing = true },
+                        size = 40.dp,
+                    )
                 }
             },
         )
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = PagePadding),
-        ) {
-            AppTextField(
-                value = title,
-                onValueChange = {
-                    if (it.length <= 100) title = it
-                    error = null
-                },
-                label = "Title",
-                placeholder = "What is this note about?",
-                error = error,
-                imeAction = ImeAction.Next,
-            )
-            Spacer(Modifier.height(12.dp))
-            AppTextField(
-                value = content,
-                onValueChange = { content = it.take(20_000) },
-                label = "Note",
-                placeholder = "Write freely. Structure can come later…",
-                singleLine = false,
-                minLines = 11,
-                maxLines = 24,
-                imeAction = ImeAction.Default,
-                supporting = "$words ${if (words == 1) "word" else "words"} · ${content.length}/20,000",
-            )
-            Spacer(Modifier.height(20.dp))
-            BasicText(
-                "Subject",
-                style = type.caption.copy(color = colors.textSecondary, fontWeight = FontWeight.Medium),
-                modifier = Modifier.padding(start = 4.dp),
-            )
-            Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                item { AppChip("No subject", subjectId == null, onClick = { subjectId = null }) }
-                items(state.subjects, key = { it.id }) { subject ->
-                    AppChip(
-                        label = subject.name,
-                        selected = subjectId == subject.id,
-                        onClick = { subjectId = subject.id },
-                        dotColor = subjectColor(subject),
-                    )
-                }
-            }
-            Spacer(Modifier.height(26.dp))
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PagePadding, vertical = 12.dp)
-                .navigationBarsPadding()
-                .imePadding(),
-        ) {
-            PrimaryButton(
-                label = if (existing == null) "Save note" else "Save changes",
-                onClick = {
-                    val clean = title.trim()
-                    if (clean.isBlank()) {
-                        error = "Give this note a title."
-                    } else {
-                        onSave(
-                            NoteEntity(
-                                id = existing?.id ?: 0L,
-                                title = clean,
-                                content = content,
-                                subjectId = subjectId,
-                                createdAt = existing?.createdAt ?: System.currentTimeMillis(),
-                                updatedAt = existing?.updatedAt ?: System.currentTimeMillis(),
-                            ),
+        if (isEditing) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = PagePadding),
+            ) {
+                AppTextField(
+                    value = title,
+                    onValueChange = {
+                        if (it.length <= 100) title = it
+                        error = null
+                    },
+                    label = "Title",
+                    placeholder = "What is this note about?",
+                    error = error,
+                    imeAction = ImeAction.Next,
+                )
+                Spacer(Modifier.height(12.dp))
+                AppTextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    label = "Note",
+                    placeholder = "Write freely. Structure can come later…",
+                    singleLine = false,
+                    minLines = 11,
+                    maxLines = Int.MAX_VALUE,
+                    imeAction = ImeAction.Default,
+                )
+                Spacer(Modifier.height(20.dp))
+                BasicText(
+                    "Subject",
+                    style = type.caption.copy(color = colors.textSecondary, fontWeight = FontWeight.Medium),
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    item { AppChip("No subject", subjectId == null, onClick = { subjectId = null }) }
+                    items(state.subjects, key = { it.id }) { subject ->
+                        AppChip(
+                            label = subject.name,
+                            selected = subjectId == subject.id,
+                            onClick = { subjectId = subject.id },
+                            dotColor = subjectColor(subject),
                         )
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+                }
+                Spacer(Modifier.height(26.dp))
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PagePadding, vertical = 12.dp)
+                    .navigationBarsPadding()
+                    .imePadding(),
+            ) {
+                PrimaryButton(
+                    label = if (activeNoteId == null) "Save note" else "Save changes",
+                    onClick = {
+                        val clean = title.trim()
+                        if (clean.isBlank()) {
+                            error = "Give this note a title."
+                        } else {
+                            onSave(
+                                NoteEntity(
+                                    id = activeNoteId ?: 0L,
+                                    title = clean,
+                                    content = content,
+                                    subjectId = subjectId,
+                                    createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+                                    updatedAt = existing?.updatedAt ?: System.currentTimeMillis(),
+                                ),
+                            ) { savedId ->
+                                activeNoteId = savedId
+                                isEditing = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            LazyColumn(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(
+                    start = PagePadding,
+                    top = 8.dp,
+                    end = PagePadding,
+                    bottom = 24.dp,
+                ),
+            ) {
+                item(key = "note-metadata") {
+                    val subject = state.subject(subjectId)
+                    BasicText(
+                        text = subject?.name ?: "No subject",
+                        style = type.caption.copy(color = colors.textTertiary),
+                    )
+                    Spacer(Modifier.height(18.dp))
+                }
+                if (contentRanges.isEmpty()) {
+                    item(key = "empty-note") {
+                        BasicText(
+                            text = "This note is empty.",
+                            style = type.body.copy(color = colors.textSecondary),
+                        )
+                    }
+                } else {
+                    itemsIndexed(contentRanges, key = { index, range -> "content-$index-${range.first}" }) { _, range ->
+                        SelectionContainer {
+                            BasicText(
+                                text = content.substring(range.first, range.last + 1),
+                                style = type.body.copy(color = colors.textPrimary),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+            }
         }
     }
 
-    if (confirmDelete && existing != null) {
+    if (confirmDelete && activeNoteId != null) {
         ConfirmDialog(
             title = "Delete this note?",
-            message = "\"${existing.title}\" will be removed for good.",
+            message = "\"$title\" will be removed for good.",
             confirmLabel = "Delete note",
             onConfirm = {
                 confirmDelete = false
-                onDelete(existing.id)
+                onDelete(activeNoteId!!)
             },
             onDismiss = { confirmDelete = false },
         )
     }
 }
+
+private fun noteContentRanges(content: String): List<IntRange> {
+    if (content.isEmpty()) return emptyList()
+    return buildList {
+        var start = 0
+        while (start < content.length) {
+            var end = (start + NOTE_CONTENT_CHUNK_SIZE).coerceAtMost(content.length)
+            if (end < content.length) {
+                val whitespace = content.lastIndexOfAny(NOTE_CHUNK_BREAKS, end - 1)
+                if (whitespace >= start + NOTE_CONTENT_CHUNK_SIZE / 2) {
+                    end = whitespace + 1
+                }
+            }
+            add(start until end)
+            start = end
+        }
+    }
+}
+
+private const val NOTE_CONTENT_CHUNK_SIZE = 2_000
+private val NOTE_CHUNK_BREAKS = charArrayOf(' ', '\n', '\t')
 
 @Composable
 fun FlashcardsScreen(

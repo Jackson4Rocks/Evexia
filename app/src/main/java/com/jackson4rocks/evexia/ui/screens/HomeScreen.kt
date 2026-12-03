@@ -26,16 +26,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.NoteAlt
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,9 +88,12 @@ import java.time.LocalTime
 fun HomeScreen(
     state: AppUiState,
     onSettings: () -> Unit,
+    onSearch: () -> Unit,
+    onReview: () -> Unit,
     onProfile: () -> Unit,
     onTasks: () -> Unit,
     onTimetable: () -> Unit,
+    onOpenExam: (Long) -> Unit,
     onStudy: () -> Unit,
     onLibrary: () -> Unit,
     onOpenLibraryItem: (LibraryItemEntity) -> Unit,
@@ -101,6 +108,8 @@ fun HomeScreen(
     onConvert: () -> Unit,
     onPrint: () -> Unit,
     onFlowAi: () -> Unit,
+    onQuickTools: () -> Unit,
+    onFocus: () -> Unit,
 ) {
     val colors = DF.colors
     val type = DF.type
@@ -121,6 +130,11 @@ fun HomeScreen(
     val nextClass = todayClasses.firstOrNull { it.startMinutes > nowMinutes }
     val displayName = prefs.displayName.trim().ifBlank { "there" }.substringBefore(' ')
     val recent = state.recentLibrary.filter { it.lastOpenedAt != null }.take(4)
+    val dueCards = state.flashcards.count { it.nextReviewAt == null || it.nextReviewAt <= System.currentTimeMillis() }
+    val upcomingExams = state.exams
+        .filter { it.examDate >= today.toEpochDay() }
+        .sortedBy { it.examDate }
+        .take(2)
 
     Column(
         Modifier
@@ -154,6 +168,14 @@ fun HomeScreen(
                 ),
             )
             Spacer(Modifier.weight(1f))
+            IconButton(
+                icon = Icons.Outlined.Search,
+                contentDescription = "Search Evexia",
+                onClick = onSearch,
+                size = 38.dp,
+                glass = false,
+            )
+            Spacer(Modifier.width(4.dp))
             IconButton(
                 icon = Icons.Outlined.Settings,
                 contentDescription = "Settings",
@@ -208,6 +230,48 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             onClick = onProfile,
         )
+
+        if (state.flashcards.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                accentTint = dueCards > 0,
+                onClick = onReview,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(colors.glassQuiet),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Outlined.MenuBook,
+                            contentDescription = null,
+                            tint = colors.accentInk,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        BasicText(
+                            text = if (dueCards == 0) "Revision is up to date" else "$dueCards cards due for review",
+                            style = type.cardTitle.copy(color = colors.textPrimary),
+                        )
+                        BasicText(
+                            text = if (dueCards == 0) "Your next cards will appear when they're due" else "A few minutes now will help them stick",
+                            style = type.caption.copy(color = colors.textSecondary),
+                        )
+                    }
+                    BasicText(
+                        text = "Review",
+                        style = type.caption.copy(color = colors.accentInk, fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+        }
 
         Spacer(Modifier.height(20.dp))
 
@@ -305,13 +369,29 @@ fun HomeScreen(
         Spacer(Modifier.height(20.dp))
 
         // Quick actions, horizontally registerable
-        SectionHeader(title = "Quick Tools")
+        SectionHeader(
+            title = "Your shortcuts",
+            trailing = {
+                IconButton(
+                    icon = Icons.Filled.ArrowForward,
+                    contentDescription = "Open Quick Tools",
+                    onClick = onQuickTools,
+                    size = 30.dp,
+                    tint = colors.textSecondary,
+                    glass = false,
+                )
+            },
+        )
         Spacer(Modifier.height(10.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { QuickAction("Evexia AI", "Ask & summarise", Icons.Outlined.AutoAwesome, colors.accentInk, onFlowAi, featured = true) }
+            item { QuickAction("Focus", "Make time to study", Icons.Outlined.Timer, colors.accentInk, onFocus, featured = true) }
+            item { QuickAction("Review", "Due flashcards", Icons.Outlined.History, colors.accentInk, onReview) }
+            item { QuickAction("Study", "Notes & flashcards", Icons.Outlined.AutoStories, colors.accentInk, onStudy) }
+            item { QuickAction("Library", "Your saved files", Icons.Outlined.FolderOpen, colors.accentInk, onLibrary) }
             item { QuickAction("Scan", "Paper → PDF", Icons.Outlined.CameraAlt, colors.accentInk, onScan, featured = true) }
             item { QuickAction("Studio", "PDF & print", Icons.Outlined.PictureAsPdf, Color(0xFF8E7BEF), onConvert, featured = true) }
             item { QuickAction("Print", "Paper or PDF", Icons.Outlined.Print, Color(0xFF5D8E83), onPrint) }
@@ -386,6 +466,52 @@ fun HomeScreen(
                             onClick = { onEditTask(task.id) },
                         )
                         if (index < upcomingTasks.lastIndex) DividerLine()
+                    }
+                }
+            }
+        }
+
+        if (upcomingExams.isNotEmpty()) {
+            Spacer(Modifier.height(26.dp))
+            SectionHeader(
+                title = "Exam horizon",
+                action = "All exams",
+                onAction = onTimetable,
+            )
+            Spacer(Modifier.height(10.dp))
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                contentPadding = PaddingValues(vertical = 3.dp),
+            ) {
+                Column {
+                    upcomingExams.forEachIndexed { index, exam ->
+                        val portions = state.portionsFor(exam.id)
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .pressable { onOpenExam(exam.id) }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                BasicText(
+                                    text = exam.title,
+                                    style = type.cardTitle.copy(color = colors.textPrimary),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                BasicText(
+                                    text = "${state.subjectName(exam.subjectId) ?: "Exam"} · ${portions.count { it.status == "COMPLETED" }}/${portions.size} portions complete",
+                                    style = type.caption.copy(color = colors.textSecondary),
+                                )
+                            }
+                            BasicText(
+                                text = if (exam.examDate == today.toEpochDay()) "Today" else
+                                    "In ${exam.examDate - today.toEpochDay()}d",
+                                style = type.caption.copy(color = colors.accentInk, fontWeight = FontWeight.SemiBold),
+                            )
+                        }
+                        if (index < upcomingExams.lastIndex) DividerLine()
                     }
                 }
             }
