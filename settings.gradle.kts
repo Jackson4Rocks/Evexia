@@ -17,4 +17,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Evexia"
-include(":app")
+include(":app", ":liquid-glass-bar")
+project(":liquid-glass-bar").projectDir = file("liquid-glass-bar/library")
