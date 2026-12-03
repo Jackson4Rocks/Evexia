@@ -43,7 +43,7 @@
             const response = await puter.ai.chat(JSON.parse(encodedMessages), {
                 model,
                 stream: true,
-                max_tokens: thinkMore ? 640 : 256,
+                max_tokens: thinkMore ? 8192 : 4096,
                 ...(thinkMore ? { reasoning_effort: "low" } : {}),
             });
             let answer = "";

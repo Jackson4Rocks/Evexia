@@ -41,7 +41,10 @@
             }
             await puter.auth.signIn();
             const signedIn = await puter.auth.isSignedIn();
-            Evexia.onStatus(signedIn, null);
+            Evexia.onSignInComplete(
+                signedIn,
+                signedIn ? null : "Puter sign-in wasn't completed. Please try again.",
+            );
             status.textContent = signedIn ? "Connected. You can return to Evexia." : "Sign-in was not completed.";
         } catch (error) {
             status.textContent = error?.msg || error?.message || "Sign-in was cancelled. Try again.";
