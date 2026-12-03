@@ -1,6 +1,9 @@
 package com.jackson4rocks.evexia.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -26,19 +29,19 @@ data class AccentChoice(
 )
 
 val AccentChoices = listOf(
+    AccentChoice("MINT", "Mint", Color(0xFF78D7AE), Color(0xFF176448)),
     AccentChoice("LIME", "Citron", Color(0xFFD8FF63), Color(0xFF5D7200)),
     AccentChoice("SKY", "Sky", Color(0xFFA9D9FF), Color(0xFF1E5B84)),
     AccentChoice("PEACH", "Peach", Color(0xFFFFBE9E), Color(0xFF823D1E)),
     AccentChoice("LILAC", "Lilac", Color(0xFFCFC2FF), Color(0xFF513993)),
-    AccentChoice("MINT", "Mint", Color(0xFFA6E8CC), Color(0xFF1B6348)),
     AccentChoice("MONOCHROME", "Monochrome", Color(0xFF9A9A9A), Color(0xFF626262)),
 )
 
 val SubjectPalette = listOf(
+    Color(0xFF78D7AE),
     Color(0xFFD8FF63),
     Color(0xFFFFB990),
     Color(0xFFC9C1FF),
-    Color(0xFFA8E8D1),
     Color(0xFFFFD174),
     Color(0xFFFFB5C6),
     Color(0xFFB8DBFF),
@@ -213,9 +216,9 @@ private val Type = AppTypography(
 )
 
 private val Shapes = AppShapes(
-    hero = androidx.compose.foundation.shape.RoundedCornerShape(34.dp, 34.dp, 34.dp, 12.dp),
-    card = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
-    small = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+    hero = androidx.compose.foundation.shape.RoundedCornerShape(30.dp),
+    card = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
     pill = androidx.compose.foundation.shape.CircleShape,
 )
 
@@ -227,11 +230,11 @@ fun EvexiaTheme(
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
-    val amoled = preferences.accent == "MONOCHROME" || preferences.themeMode == "AMOLED"
+    val amoled = preferences.themeMode == "AMOLED"
     val dark = when (preferences.themeMode) {
-        "LIGHT" -> amoled
+        "LIGHT" -> false
         "DARK", "AMOLED" -> true
-        else -> amoled || systemDark
+        else -> systemDark
     }
     val accent = accentFor(preferences.accent)
     // Fixed medium translucency; the old intensity control was removed.
@@ -239,16 +242,16 @@ fun EvexiaTheme(
     val colors = if (dark) {
         AppColors(
             dark = true,
-            background = if (amoled) Color.Black else Color(0xFF0C0D0B),
-            backgroundAlt = if (amoled) Color(0xFF050505) else Color(0xFF121310),
-            glass = if (amoled) Color(0xB30A0A0A) else Color(0xB31B1D18),
-            glassStrong = if (amoled) Color(0xE60C0C0C) else Color(0xE622241F),
-            glassQuiet = if (amoled) Color(0x80070707) else Color(0x80141612),
-            border = Color(0x24FFFFFF),
-            borderStrong = Color(0x3DFFFFFF),
-            textPrimary = Color(0xFFF4F1E8),
-            textSecondary = Color(0xFFA6A79F),
-            textTertiary = Color(0xFF777A71),
+            background = if (amoled) Color.Black else Color(0xFF111113),
+            backgroundAlt = if (amoled) Color(0xFF050505) else Color(0xFF1C1C1E),
+            glass = if (amoled) Color(0xCC111113) else Color(0xCC232326),
+            glassStrong = if (amoled) Color(0xF2111113) else Color(0xF229292D),
+            glassQuiet = if (amoled) Color(0x801C1C1E) else Color(0x802C2C30),
+            border = Color(0x26FFFFFF),
+            borderStrong = Color(0x40FFFFFF),
+            textPrimary = Color(0xFFF4F6F3),
+            textSecondary = Color(0xFFA8AEA9),
+            textTertiary = Color(0xFF777D78),
             accent = accent.fill,
             accentInk = accent.fill,
             accentSoft = accent.fill.copy(alpha = 0.16f),
@@ -258,24 +261,24 @@ fun EvexiaTheme(
             success = Color(0xFFB6E8B1),
             shadow = Color(0x99000000),
             scrim = Color(0x99000000),
-            auraA = accent.fill.copy(alpha = 0.18f),
-            auraB = Color(0xFF8F7DFF).copy(alpha = 0.13f),
-            auraC = Color(0xFFFFB088).copy(alpha = 0.08f),
-            silhouette = if (amoled) Color(0xFF101010) else Color(0xFF1C1E19),
+            auraA = accent.fill.copy(alpha = 0.12f),
+            auraB = Color(0xFF74A99A).copy(alpha = 0.08f),
+            auraC = Color(0xFFB8C7C0).copy(alpha = 0.04f),
+            silhouette = if (amoled) Color(0xFF101010) else Color(0xFF202024),
         )
     } else {
         AppColors(
             dark = false,
-            background = Color(0xFFF1EFE8),
-            backgroundAlt = Color(0xFFE9E6DC),
-            glass = Color(0xB8FFFFFF),
-            glassStrong = Color(0xEDFFFFFF),
-            glassQuiet = Color(0x75FFFFFF),
-            border = Color(0x2B171916),
-            borderStrong = Color(0x44171916),
-            textPrimary = Color(0xFF171916),
-            textSecondary = Color(0xFF63665D),
-            textTertiary = Color(0xFF8C8F85),
+            background = Color(0xFFF2F2F7),
+            backgroundAlt = Color(0xFFE5E5EA),
+            glass = Color(0xF7FFFFFF),
+            glassStrong = Color(0xFFFFFFFF),
+            glassQuiet = Color(0xCFE5E5EA),
+            border = Color(0x1F000000),
+            borderStrong = Color(0x33000000),
+            textPrimary = Color(0xFF1C1C1E),
+            textSecondary = Color(0xFF636366),
+            textTertiary = Color(0xFF8E8E93),
             accent = accent.fill,
             accentInk = accent.deep,
             accentSoft = accent.fill.copy(alpha = 0.32f),
@@ -283,12 +286,12 @@ fun EvexiaTheme(
             danger = Color(0xFFA63E2D),
             dangerSoft = Color(0x1CA63E2D),
             success = Color(0xFF3A6D45),
-            shadow = Color(0x22171916),
+            shadow = Color(0x16000000),
             scrim = Color(0x660F100D),
             auraA = accent.fill.copy(alpha = 0.42f),
-            auraB = Color(0xFFCFC2FF).copy(alpha = 0.32f),
-            auraC = Color(0xFFFFB08D).copy(alpha = 0.22f),
-            silhouette = Color(0xFFE4E0D5),
+            auraB = Color(0xFFCFC2FF).copy(alpha = 0.18f),
+            auraC = Color(0xFFFFB08D).copy(alpha = 0.12f),
+            silhouette = Color(0xFFE5E5EA),
         )
     }
 
@@ -298,7 +301,38 @@ fun EvexiaTheme(
         LocalGlassOpacity provides glass,
         LocalReduceMotion provides preferences.reduceMotion,
     ) {
-        content()
+        val materialColors = if (dark) {
+            darkColorScheme(
+                primary = colors.accent,
+                onPrimary = colors.onAccent,
+                secondary = colors.accentInk,
+                onSecondary = colors.onAccent,
+                background = colors.background,
+                onBackground = colors.textPrimary,
+                surface = colors.glassStrong,
+                onSurface = colors.textPrimary,
+                surfaceVariant = colors.glassQuiet,
+                onSurfaceVariant = colors.textSecondary,
+                outline = colors.border,
+                error = colors.danger,
+            )
+        } else {
+            lightColorScheme(
+                primary = colors.accent,
+                onPrimary = colors.onAccent,
+                secondary = colors.accentInk,
+                onSecondary = colors.onAccent,
+                background = colors.background,
+                onBackground = colors.textPrimary,
+                surface = colors.glassStrong,
+                onSurface = colors.textPrimary,
+                surfaceVariant = colors.glassQuiet,
+                onSurfaceVariant = colors.textSecondary,
+                outline = colors.border,
+                error = colors.danger,
+            )
+        }
+        MaterialTheme(colorScheme = materialColors, content = content)
     }
 }
 
