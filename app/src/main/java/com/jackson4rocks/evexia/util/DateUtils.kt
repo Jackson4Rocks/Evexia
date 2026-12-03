@@ -90,6 +90,23 @@ object DateUtils {
         return dueLocalDateTime(dueDateEpochDay, dueMinutes).isBefore(LocalDateTime.now())
     }
 
+    /** Epoch millis of a due date (optionally a time-of-day, defaulting to 9am). */
+    fun dueMillis(dueDateEpochDay: Long, dueMinutes: Int?): Long =
+        dueAtMillis(dueDateEpochDay, dueMinutes)
+
+    /**
+     * Aevum-style live countdown: "3d 04:31:09". Returns null once the moment
+     * has passed so callers can decide how to treat overdue targets.
+     */
+    fun countdownLabel(targetMillis: Long, nowMillis: Long = Instant.now().toEpochMilli()): String? {
+        var seconds = (targetMillis - nowMillis) / 1000
+        if (seconds <= 0) return null
+        val days = seconds / 86_400
+        seconds %= 86_400
+        val clockPart = "%02d:%02d:%02d".format(Locale.US, seconds / 3600, seconds % 3600 / 60, seconds % 60)
+        return if (days > 0) "${days}d $clockPart" else clockPart
+    }
+
     fun dueSoon(dueDateEpochDay: Long?): Boolean {
         if (dueDateEpochDay == null) return false
         return dueDateEpochDay <= LocalDate.now().plusDays(2).toEpochDay()

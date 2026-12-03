@@ -3,6 +3,7 @@ package com.jackson4rocks.evexia.util
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.annotation.Keep
@@ -12,8 +13,10 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +54,7 @@ object FlowAiClient {
 
     @Volatile
     private var webView: WebView? = null
+    private var authRefreshToken = 0L
 
     fun attach(view: WebView) {
         if (webView !== view) {
@@ -106,6 +110,44 @@ object FlowAiClient {
         }
     }
 
+    fun onSignInComplete(signedIn: Boolean, error: String?) {
+        mainHandler.post {
+            _showSignIn.value = false
+            if (!signedIn || error != null) {
+                _availability.value = if (error == null) {
+                    FlowAiAvailability.SIGN_IN_REQUIRED
+                } else {
+                    FlowAiAvailability.ERROR
+                }
+                _message.value = error
+                return@post
+            }
+
+            CookieManager.getInstance().flush()
+            val currentWebView = webView
+            if (currentWebView == null) {
+                _availability.value = FlowAiAvailability.ERROR
+                _message.value = "Puter sign-in succeeded, but Evexia AI isn't connected. Reopen AI and try again."
+                return@post
+            }
+
+            _availability.value = FlowAiAvailability.CHECKING
+            _message.value = null
+            val refreshToken = ++authRefreshToken
+            currentWebView.reload()
+            mainHandler.postDelayed({
+                if (refreshToken == authRefreshToken &&
+                    _availability.value == FlowAiAvailability.CHECKING
+                ) {
+                    onStatus(
+                        signedIn = false,
+                        error = "Puter sign-in finished, but Evexia couldn't reconnect. Tap retry.",
+                    )
+                }
+            }, AUTH_REFRESH_TIMEOUT_MS)
+        }
+    }
+
     fun onReply(id: String, text: String?, error: String?) {
         val continuation = pendingRequests.remove(id) ?: return
         progressCallbacks.remove(id)
@@ -124,40 +166,50 @@ object FlowAiClient {
         turns: List<FlowAiTurn>,
         thinkMore: Boolean,
         onProgress: (String) -> Unit = {},
-    ): String = suspendCancellableCoroutine { continuation ->
-        if (_availability.value != FlowAiAvailability.READY) {
-            fail(continuation, FlowAiException("Sign in to Puter to use online Evexia AI."))
-            return@suspendCancellableCoroutine
-        }
-        val id = requestIds.incrementAndGet().toString()
-        pendingRequests[id] = continuation
-        progressCallbacks[id] = onProgress
-        continuation.invokeOnCancellation {
-            pendingRequests.remove(id)
-            progressCallbacks.remove(id)
-        }
-
-        val messages = JSONArray().apply {
-            turns.forEach { turn ->
-                put(
-                    JSONObject()
-                        .put("role", if (turn.role == "assistant") "assistant" else "user")
-                        .put("content", turn.text),
-                )
+    ): String {
+        val availability = if (_availability.value == FlowAiAvailability.CHECKING) {
+            withTimeoutOrNull(7_500) {
+                this@FlowAiClient.availability.first { it != FlowAiAvailability.CHECKING }
             }
+        } else {
+            _availability.value
         }
-        val model = if (thinkMore) "gpt-5.6-luna" else "gemini-3.1-flash-lite"
-        val script = "window.evexiaPuterChat(" +
-            "${JSONObject.quote(id)},${JSONObject.quote(messages.toString())}," +
-            "${JSONObject.quote(model)},${if (thinkMore) "true" else "false"})"
-        mainHandler.post {
-            val currentWebView = webView
-            if (currentWebView == null) {
-                if (pendingRequests.remove(id, continuation)) {
-                    fail(continuation, FlowAiException("Open Evexia AI to connect to Puter."))
+        if (availability != FlowAiAvailability.READY) {
+            throw FlowAiException(
+                _message.value ?: "Sign in to Puter to use online Evexia AI.",
+            )
+        }
+        return suspendCancellableCoroutine { continuation ->
+            val id = requestIds.incrementAndGet().toString()
+            pendingRequests[id] = continuation
+            progressCallbacks[id] = onProgress
+            continuation.invokeOnCancellation {
+                pendingRequests.remove(id)
+                progressCallbacks.remove(id)
+            }
+
+            val messages = JSONArray().apply {
+                turns.forEach { turn ->
+                    put(
+                        JSONObject()
+                            .put("role", if (turn.role == "assistant") "assistant" else "user")
+                            .put("content", turn.text),
+                    )
                 }
-            } else {
-                currentWebView.evaluateJavascript(script, null)
+            }
+            val model = if (thinkMore) "gpt-5.6-luna" else "gemini-3.1-flash-lite"
+            val script = "window.evexiaPuterChat(" +
+                "${JSONObject.quote(id)},${JSONObject.quote(messages.toString())}," +
+                "${JSONObject.quote(model)},${if (thinkMore) "true" else "false"})"
+            mainHandler.post {
+                val currentWebView = webView
+                if (currentWebView == null) {
+                    if (pendingRequests.remove(id, continuation)) {
+                        fail(continuation, FlowAiException("Open Evexia AI to connect to Puter."))
+                    }
+                } else {
+                    currentWebView.evaluateJavascript(script, null)
+                }
             }
         }
     }
@@ -190,6 +242,14 @@ object FlowAiClient {
         @Keep
         fun onStatus(signedIn: Boolean, error: String?) {
             FlowAiClient.onStatus(signedIn, error)
+        }
+
+        @JavascriptInterface
+        @Keep
+        fun onSignInComplete(signedIn: Boolean, error: String?) {
+            if ((error?.length ?: 0) <= 2_000) {
+                FlowAiClient.onSignInComplete(signedIn, error)
+            }
         }
 
         @JavascriptInterface
@@ -227,4 +287,6 @@ object FlowAiClient {
         }
         generate(cleanTurns, thinkMore, onProgress)
     }
+
+    private const val AUTH_REFRESH_TIMEOUT_MS = 15_000L
 }
