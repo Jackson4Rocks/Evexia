@@ -6,4 +6,9 @@
     <color name="widget_muted">#74756F</color>
     <color name="widget_accent">#667C00</color>
     <color name="widget_border">#1F171916</color>
+    <color name="launcher_accent_sky">#A9D9FF</color>
+    <color name="launcher_accent_peach">#FFBE9E</color>
+    <color name="launcher_accent_lilac">#CFC2FF</color>
+    <color name="launcher_accent_mint">#A6E8CC</color>
+    <color name="launcher_accent_monochrome">#B8B8B8</color>
 </resources>
