@@ -10,6 +10,8 @@ sealed interface AppScreen {
     data class TaskEditor(val taskId: Long? = null, val subjectId: Long? = null) : AppScreen
     data class SubjectEditor(val subjectId: Long? = null) : AppScreen
     data class TimetableEditor(val entryId: Long? = null, val dayOfWeek: Int = 1) : AppScreen
+    data class ExamDetail(val examId: Long) : AppScreen
+    data class ExamEditor(val examId: Long? = null) : AppScreen
     data class NoteEditor(val noteId: Long? = null, val subjectId: Long? = null) : AppScreen
     data class Flashcards(val setId: Long) : AppScreen
     data class FlashcardEditor(val setId: Long, val cardId: Long? = null) : AppScreen
@@ -19,11 +21,16 @@ sealed interface AppScreen {
     data class Library(val initialTab: Int = 0, val subjectId: Long? = null) : AppScreen
     data object StudentId : AppScreen
     data object FlowAi : AppScreen
+    data object QuickTools : AppScreen
     data object Settings : AppScreen
+    data object Search : AppScreen
+    data object Review : AppScreen
+    data object Focus : AppScreen
+    data class AcademicRecords(val subjectId: Long? = null) : AppScreen
     data object About : AppScreen
 }
 
-val RootScreens = listOf(AppScreen.Home, AppScreen.Subjects, AppScreen.Timetable, AppScreen.Tasks, AppScreen.FlowAi)
+val RootScreens = listOf(AppScreen.Home, AppScreen.Subjects, AppScreen.Timetable, AppScreen.Tasks, AppScreen.QuickTools)
 
 val AppScreen.isRoot: Boolean get() = this in RootScreens
 

@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
@@ -46,6 +48,11 @@ data class FlowAiHistorySnapshot(
 class FlowAiHistoryStore(context: Context) {
     private val appContext = context.applicationContext
 
+    companion object {
+        private val backupImportEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val backupImports = backupImportEvents.asSharedFlow()
+    }
+
     suspend fun load(): FlowAiHistorySnapshot {
         val raw = try {
             appContext.flowAiHistoryDataStore.data.first()[Keys.history]
@@ -68,6 +75,23 @@ class FlowAiHistoryStore(context: Context) {
         appContext.flowAiHistoryDataStore.edit { preferences ->
             preferences[Keys.history] = encode(snapshot)
         }
+    }
+
+    suspend fun exportBackupJson(): String =
+        appContext.flowAiHistoryDataStore.data.first()[Keys.history].orEmpty()
+
+    suspend fun importBackupJson(raw: String) {
+        validateBackupJson(raw)
+        appContext.flowAiHistoryDataStore.edit { preferences ->
+            if (raw.isBlank()) preferences.remove(Keys.history)
+            else preferences[Keys.history] = raw
+        }
+        backupImportEvents.tryEmit(Unit)
+    }
+
+    fun validateBackupJson(raw: String) {
+        require(raw.length <= 64 * 1024 * 1024) { "AI chat history in this backup is too large." }
+        if (raw.isNotBlank()) decode(raw)
     }
 
     private object Keys {
@@ -112,7 +136,7 @@ class FlowAiHistoryStore(context: Context) {
     private fun decode(raw: String): FlowAiHistorySnapshot {
         val root = JSONObject(raw)
         if (root.optInt("version", 1) > HISTORY_VERSION) {
-            return FlowAiHistorySnapshot(null, emptyList())
+            throw IllegalArgumentException("This backup contains a newer AI chat format.")
         }
         val activeId = root.optString("activeId").takeIf { it.isNotBlank() && it != "null" }
         val array = root.optJSONArray("conversations") ?: JSONArray()
